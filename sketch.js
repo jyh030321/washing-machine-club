@@ -241,6 +241,21 @@ function loadFontFile(i = 0) {
 let KFONT = null, koScale = 1;   // koScale: 한글 타이틀 크기 배율 (크기만 조절하고 싶을 때)
 const KFONT_FILES = ['Fonts/neurimboGothicRegular.otf', 'neurimboGothicRegular.otf', 'Images/neurimboGothicRegular.otf'];
 const hasKo = t => /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]/.test(t || '');
+// 어디서든 한글이 들어간 글자는 자동으로 느림보고딕으로 그림 (text / textWidth를 감싸서 글자별로 폰트를 고름)
+(function () {
+  const P = p5.prototype;
+  ['text', 'textWidth'].forEach(fn => {
+    const orig = P[fn];
+    P[fn] = function (str, ...rest) {
+      if (KFONT && hasKo(String(str))) {
+        const prev = this.textFont();
+        this.textFont(KFONT);
+        try { return orig.call(this, str, ...rest); } finally { this.textFont(prev); }
+      }
+      return orig.call(this, str, ...rest);
+    };
+  });
+})();
 function loadKFont(i = 0) {
   if (i >= KFONT_FILES.length) { pending--; return; }
   loadFont(KFONT_FILES[i], f => { KFONT = f; pending--; }, () => loadKFont(i + 1));
@@ -531,7 +546,7 @@ function layout() { S = min(width / LW, height / LH); OX = (width - LW * S) / 2;
 function windowResized() { resizeCanvas(windowWidth, windowHeight); layout(); }
 
 function draw() {
-  setPN();
+  setPN(); syncClothesInput();
   if (!pan.on && abs(panV) > 0.4) { const o = panY; setPan(panY + panV); panV = panY === o ? 0 : panV * 0.93; } else if (!pan.on) panV = 0;   // 관성 스크롤
   tRate = map(K.speed.v, 0, 1, 0.5, 2);
   curRate += (tRate - curRate) * 0.15;                      // 속도 변화를 부드럽게
@@ -1695,6 +1710,20 @@ function mouseReleased() {
 
 
 
+// 드럼 위에 투명한 '진짜' 파일 입력칸을 덮어 둠: 손가락이 직접 눌러서 열면 iOS가 흰 원(가짜 눌림 효과) 없이 사진 선택창을 띄움
+let clothesIn = null;
+function syncClothesInput() {
+  if (!clothesIn) {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+    i.style.cssText = 'position:fixed;opacity:0;z-index:5;border-radius:50%;cursor:pointer;margin:0;padding:0;border:0;font-size:200px;-webkit-tap-highlight-color:transparent;';
+    i.onchange = () => { const f = i.files && i.files[0]; if (f) { toast('Loading ' + (f.name || 'file') + '…', 1500); loadClothes(f); } i.value = ''; };
+    document.body.appendChild(i); clothesIn = i;
+  }
+  const show = page === 'mix' && !panel && !!D && D.r > 0, st = clothesIn.style;
+  if (!show) { if (st.display !== 'none') st.display = 'none'; return; }
+  const r = D.r * S, x = Math.round(D.x * S + OX - r), y = Math.round(D.y * S + OY - r), d = Math.round(r * 2);
+  st.display = 'block'; st.left = x + 'px'; st.top = y + 'px'; st.width = d + 'px'; st.height = d + 'px';
+}
 function pickFile(accept, onPick) {                         // 탭 안에서 동기 호출해야 iOS 허용
   const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.style.cssText = 'position:fixed;left:' + Math.round(mouseX || 0) + 'px;top:' + Math.round(mouseY || 0) + 'px;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;';   // 화면 밖이 아니라 누른 자리에 1px로 둠 → iOS가 선택 메뉴를 띄울 때 엉뚱한 흰 원(미리보기)을 만들지 않게
   document.body.appendChild(i);                             // 화면(DOM)에 붙여 둬야 iOS가 선택 결과(change)를 안 잃어버림
