@@ -52,7 +52,7 @@ let sandHold = 3;         // 새 음이 이 프레임 수만큼 이어져야 무
 let sandBlend = 0.07;     // 무늬 전환 속도 (프레임당 비율, 클수록 빠르게 바뀜)
 // ── 문구 / 색 ──
 let titleText = 'WMC'; // 기본 타이틀
-let subText = 'Wahing Machine Club';
+let subText = 'Washing Machine Club';
 const BLUE = '#172BFF', PINK = '#FF00AE', WHITE = '#FFFFFF', GREY = '#EAEBEC', MID = '#D9D9D9';
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -1354,7 +1354,7 @@ function panelTap(x, y) {                                   // 패널 안 탭 �
   const B = panelBtns();
   for (const [k, r] of Object.entries(B)) if (inR(r, x, y)) {
     if (k === 'close') { if (page === 'rec') goMain(); else panel = null; }
-    else if (k === 'file') { const w = panel === 'beat' ? 'main' : 'sub'; pickFile('audio/*', f => loadAudio(w, f)); panel = null; }
+    else if (k === 'file') { const w = panel === 'beat' ? 'main' : 'sub'; pickFile('audio/*', f => { loadAudio(w, f); if (w === 'sub') { useSample = true; setRecTab('midi'); } }); panel = null; }   // MIDI 폴더 = 불러온 소리를 건반 악기로 (건반이 계속 눌리도록 MIDI 탭 유지)
     else if (k === 'clr') (panel === 'beat' ? pat : midi).forEach(row => row.fill(false));
     else if (k === 'inst') { if (sampler && sampler.loaded) useSample = !useSample; }
     else if (k === 'bpmM') bpm = max(60, bpm - 5);
@@ -1644,6 +1644,7 @@ function mousePressed() {
 
   if (page === 'rec' && editOpen && ed.buf) { for (const c of Object.values(EK)) { if (hitCtl(c, x, y)) { dragging = c; dragX = x; dragY = y; dragV = c.v; moved = 0; break; } } return false; }
   if (page !== 'mix') return false;
+  if (panel && inR(PN, x, y)) return false;                 // 열린 패널 아래에 있는 페이더·노브를 잡지 않음 (패널의 폴더 버튼 등이 눌리게)
   for (const c of ctls) if (hitCtl(c, x, y)) {
     dragging = c; dragX = x; dragY = y; dragV = c.v; moved = 0;
     if (c.t === 'xy') dragCtl(c, x, y);
